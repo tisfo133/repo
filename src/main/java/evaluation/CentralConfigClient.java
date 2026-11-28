@@ -12,7 +12,7 @@ import java.time.Duration;
 /**
  * REST client για την αποστολή ρυθμίσεων (SystemConfig) από το Evaluation στο Central.
  */
-public class CentralConfigClient {
+public final class CentralConfigClient {
 
     private static final String DEFAULT_CENTRAL_URL = "http://localhost:7000";
     private static final String CONFIG_ENDPOINT = "/api/central/config";

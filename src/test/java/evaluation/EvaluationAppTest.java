@@ -145,6 +145,6 @@ class EvaluationAppTest {
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
         assertEquals(200, response.statusCode());
-        assertTrue(response.body().contains("\"totalRequests\": 0"));
+        assertTrue(response.body().contains("\"totalRequests\":0"));
     }
 }

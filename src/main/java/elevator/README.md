@@ -2,12 +2,14 @@
 ## Διεπαφές Εξερχόμενης Επικοινωνίας Ανελκυστήρα (Outbound REST API)
 
 Αυτό το έγγραφο περιγράφει τις εξερχόμενες διεπαφές REST (Paths, HTTP Methods, JSON Payloads) του Συστήματος Ελέγχου Ανελκυστήρα προς:
-1. **Το Υλικό του Ανελκυστήρα** (Κινητήρας, Θύρες, Οθόνες) μέσω της διεπαφής `HardwareBridgeClient`.
+1. **Το Υλικό του Ανελκυστήρα** (Κινητήρας, Θύρες, Οθόνες, Συμβάντα, Διαμόρφωση) μέσω της διεπαφής `HardwareBridgeClient`.
 2. **Το Σύστημα Δοκιμών & Αξιολόγησης** (`EvaluationApp`, προεπιλεγμένη θύρα `7001`) μέσω της διεπαφής `EvaluationMetricsClient`.
 
 ---
 
 ## 1. Επικοινωνία με Υλικό (`HardwareBridgeClient`)
+
+Και οι δύο clients (`HardwareBridgeRestClient`, `EvaluationMetricsRestClient`) δέχονται δυναμικά το αναγνωριστικό γράμμα του ανελκυστήρα (`elevatorId`, π.χ. `"A"`, `"B"`, `"C"`).
 
 ### 1.1 Κίνηση Κινητήρα (`move`)
 - **HTTP Method:** `POST`
@@ -21,12 +23,6 @@
 ```
 *(Επιτρεπτές τιμές `Direction`: `"UP"`, `"DOWN"`, `"IDLE"`)*
 - **Response:** `200 OK`
-```json
-{
-  "status": "MOVING",
-  "direction": "UP"
-}
-```
 
 ### 1.2 Ακινητοποίηση Κινητήρα (`stop`)
 - **HTTP Method:** `POST`
@@ -38,11 +34,6 @@
 }
 ```
 - **Response:** `200 OK`
-```json
-{
-  "status": "STOPPED"
-}
-```
 
 ### 1.3 Άνοιγμα Θυρών (`openDoors`)
 - **HTTP Method:** `POST`
@@ -56,11 +47,6 @@
 ```
 *(Επιτρεπτές τιμές `DoorState`: `"OPEN"`, `"CLOSED"`, `"OPENING"`, `"CLOSING"`)*
 - **Response:** `200 OK`
-```json
-{
-  "doorState": "OPENING"
-}
-```
 
 ### 1.4 Κλείσιμο Θυρών (`closeDoors`)
 - **HTTP Method:** `POST`
@@ -73,11 +59,6 @@
 }
 ```
 - **Response:** `200 OK`
-```json
-{
-  "doorState": "CLOSING"
-}
-```
 
 ### 1.5 Ενημέρωση Οθόνης (`updateDisplay`)
 - **HTTP Method:** `PUT`
@@ -91,6 +72,34 @@
 }
 ```
 - **Response:** `200 OK`
+
+### 1.6 Αποστολή Συμβάντος Υλικού (`sendElevatorEvent`)
+- **HTTP Method:** `POST`
+- **Path:** `/api/hardware/event`
+- **Request Body (JSON - `ElevatorEventDto`):**
+```json
+{
+  "elevatorId": "A",
+  "timestamp": 1730712000000,
+  "eventType": "FLOOR_REACHED",
+  "floor": 4
+}
+```
+- **Response:** `200 OK` / `201 Created`
+
+### 1.7 Αποστολή Παραμέτρων Λειτουργίας (`sendConfiguration`)
+- **HTTP Method:** `POST`
+- **Path:** `/api/hardware/config`
+- **Request Body (JSON - `ElevatorConfigDto`):**
+```json
+{
+  "minFloor": 0,
+  "maxFloor": 10,
+  "floorTravelTimeMs": 2500,
+  "doorOperationTimeMs": 1500
+}
+```
+- **Response:** `200 OK` / `201 Created`
 
 ---
 
@@ -132,12 +141,6 @@
 }
 ```
 - **Response:** `200 OK`
-```json
-{
-  "status": "SUCCESS",
-  "message": "Metrics recorded successfully. Total requests: 1"
-}
-```
 
 ### 2.3 Αποστολή Τηλεμετρίας & Έλεγχος Χωρητικότητας (`sendTelemetry`)
 Ευθυγραμμισμένο με το `evaluation/api-specs.md` για τον έλεγχο ορίου 8 επιβατών στο `EvaluationApp`.
@@ -154,14 +157,7 @@
 }
 ```
 - **Response (Εντός ορίων):** `200 OK` (`"status": "SUCCESS"`)
-- **Response (Υπέρβαση > 8 επιβάτες):** `200 OK`
-```json
-{
-  "status": "FAILED",
-  "violation": "CAPACITY_EXCEEDED",
-  "message": "Overload detected! Max limit is 8 passengers."
-}
-```
+- **Response (Υπέρβαση > 8 επιβάτες):** `200 OK` (`"status": "FAILED", "violation": "CAPACITY_EXCEEDED"`)
 
 ### 2.4 Ανάκτηση Σύνοψης Αξιολόγησης (`getEvaluationSummary`)
 - **HTTP Method:** `GET`
@@ -178,24 +174,9 @@
 
 ---
 
-## 3. Μοντέλο Παραμέτρων Λειτουργίας (`ElevatorConfigDto`)
-```json
-{
-  "minFloor": 0,
-  "maxFloor": 10,
-  "floorTravelTimeMs": 2500,
-  "doorOperationTimeMs": 1500
-}
-```
+## 3. Αρχιτεκτονική & Έλεγχοι Ποιότητας (TDD / Checkstyle / SpotBugs / JaCoCo)
 
----
-
-## 4. Outbound REST API Communication (Client Layer) & Testing (TDD)
-
-Αυτό το υποσύστημα αναλαμβάνει όλη την εξερχόμενη επικοινωνία (outbound HTTP requests) του ανελκυστήρα χρησιμοποιώντας τα κοινά DTOs του πακέτου `common` (`ElevatorEventDto`, `ElevatorConfigDto`).
-
-Αποτελείται από δύο REST Clients:
-1. **`HardwareBridgeRestClient`:** Επικοινωνεί με το hardware/προσομοιωτή (`openDoors`, `closeDoors`, `stop`, `move`, `updateDisplay`, `sendElevatorEvent`, `sendConfiguration`).
-2. **`EvaluationMetricsRestClient`:** Επικοινωνεί με το `EvaluationApp` στέλνοντας events, μετρικές KPIs, τηλεμετρία χωρητικότητας και ανακτώντας το evaluation summary.
-
-Τα unit tests (`HardwareBridgeRestClientTest` και `EvaluationMetricsRestClientTest`) εκτελούνται με JUnit 5 και τοπικό HTTP mock server, επιβεβαιώνοντας τόσο την ακριβή δομή των JSON payloads όσο και το **Graceful Error Handling** σε σφάλματα δικτύου ή HTTP 4xx/5xx χωρίς να διακόπτεται η λειτουργία του `ElevatorApiController`.
+Το υποσύστημα εξερχόμενης επικοινωνίας χρησιμοποιεί τα κοινά DTOs του πακέτου `common` (`ElevatorEventDto`, `ElevatorConfigDto`, `Direction`) και εφαρμόζει:
+* **Πλήρη HTTP Unit Tests (JUnit 5):** 21 συνολικά unit tests (`10` στο `EvaluationMetricsRestClientTest` + `11` στο `HardwareBridgeRestClientTest`) με τοπικό `HttpServer` mock, επαληθεύοντας όλα τα JSON payloads, τα HTTP methods (`POST`/`PUT`/`GET`), τους κωδικούς απάντησης και την προστασία από άκυρα ορίσματα ή πτώση δικτύου.
+* **Graceful Error Handling:** Κανένα σφάλμα δικτύου ή HTTP 4xx/5xx δεν διακόπτει τη λειτουργία του `ElevatorApiController`.
+* **Συμμόρφωση Εργαλείων Ποιότητας:** Κώδικας ελεγμένος με `Checkstyle (google_checks.xml)`, `SpotBugs (Max/Low)` και υψηλή κάλυψη `JaCoCo`.

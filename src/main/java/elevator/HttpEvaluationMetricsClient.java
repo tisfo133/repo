@@ -1,6 +1,7 @@
 package elevator;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import common.ElevatorEventDto;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

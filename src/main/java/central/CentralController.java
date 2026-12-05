@@ -1,76 +1,108 @@
 package central;
 
 import common.DestinationCallDTO;
+import common.ElevatorStateDTO;
 import common.SystemConfig;
 import io.javalin.Javalin;
+import picocli.CommandLine;
+import picocli.CommandLine.Option;
 
-public class CentralController {
+import java.util.concurrent.Callable;
 
-    // Αποθηκεύουμε τις ρυθμίσεις του κτηρίου
-    // όταν μας τις στείλει το Evaluation.
-    private static SystemConfig currentConfig;
+/**
+ * Κεντρικός REST Controller και σημείο εκκίνησης (CLI) του συστήματος Central Dispatch.
+ */
+public class CentralController implements Callable<Integer> {
+
+    @Option(names = {"-p", "--port"}, description = "Θύρα ακρόασης Central", defaultValue = "7000")
+    private int port;
+
+    @Option(names = {"-e", "--elevators"}, description = "Πλήθος ανελκυστήρων (2-20)", defaultValue = "4")
+    private int numElevators;
+
+    @Option(names = {"--min-floor"}, description = "Κατώτερος όροφος", defaultValue = "0")
+    private int minFloor;
+
+    @Option(names = {"--max-floor"}, description = "Ανώτερος όροφος", defaultValue = "10")
+    private int maxFloor;
+
+    private final CentralService centralService;
+    private final ElevatorRestClient elevatorClient;
+
+    public CentralController() {
+        this.centralService = new CentralService();
+        this.elevatorClient = new ElevatorRestClient();
+    }
 
     public static void main(String[] args) {
+        int exitCode = new CommandLine(new CentralController()).execute(args);
+        if (exitCode != 0) {
+            System.exit(exitCode);
+        }
+    }
 
-        // 1. Εκκίνηση του REST server στην πόρτα 7000.
-        Javalin app = Javalin.create().start(7000);
+    @Override
+    public Integer call() {
+        SystemConfig initialConfig = new SystemConfig(minFloor, maxFloor, numElevators, port);
+        centralService.configure(initialConfig);
 
-        System.out.println(
-                "Ο Central Controller τρέχει στο http://localhost:7000");
+        Javalin app = Javalin.create().start(port);
+        System.out.println("Central Controller τρέχει στη θύρα " + port
+                + " (" + numElevators + " ανελκυστήρες, όροφοι " + minFloor + ".." + maxFloor + ")");
 
-        // 2. Endpoint λήψης ρυθμίσεων από το Evaluation.
+        // 1. Δυναμική παραμετροποίηση από Evaluation / Admin
         app.post("/api/central/config", ctx -> {
-
-            currentConfig = ctx.bodyAsClass(SystemConfig.class);
-
-            System.out.println(
-                    "Ελήφθησαν ρυθμίσεις: από όροφο "
-                            + currentConfig.getMinFloor()
-                            + " έως όροφο "
-                            + currentConfig.getMaxFloor()
-                            + ", "
-                            + currentConfig.getNumElevators()
-                            + " ασανσέρ.");
-
-            ctx.status(200)
-                    .result("Οι ρυθμίσεις αποθηκεύτηκαν επιτυχώς στο Central.");
-        });
-
-        // 3. Endpoint λήψης κλήσης από το UI.
-        app.post("/api/central/request", ctx -> {
-
-            DestinationCallDTO request =
-                    ctx.bodyAsClass(DestinationCallDTO.class);
-
-            System.out.println(
-                    "Νέα κλήση: Από όροφο "
-                            + request.getFromFloor()
-                            + " προς "
-                            + request.getToFloor());
-
-            // Ελέγχουμε ότι οι όροφοι είναι έγκυροι,
-            // εφόσον έχει ήδη δοθεί configuration.
-            if (currentConfig != null) {
-
-                if (!currentConfig.isFloorValid(request.getFromFloor())
-                        || !currentConfig.isFloorValid(request.getToFloor())) {
-
-                    ctx.status(400)
-                            .result("Μη έγκυρος όροφος.");
-                    return;
-                }
+            try {
+                SystemConfig newConfig = ctx.bodyAsClass(SystemConfig.class);
+                centralService.configure(newConfig);
+                System.out.println("Ελήφθησαν νέες ρυθμίσεις: όροφοι "
+                        + newConfig.getMinFloor() + "-" + newConfig.getMaxFloor()
+                        + ", " + newConfig.getNumElevators() + " ασανσέρ.");
+                ctx.status(200).result("Οι ρυθμίσεις αποθηκεύτηκαν επιτυχώς στο Central.");
+            } catch (IllegalArgumentException e) {
+                ctx.status(400).result("Μη έγκυρες ρυθμίσεις: " + e.getMessage());
             }
-
-            // TODO:
-            // Εδώ θα μπει αργότερα ο αλγόριθμος επιλογής
-            // του καλύτερου ασανσέρ.
-            //
-            // Προς το παρόν επιλέγουμε το ασανσέρ A για δοκιμή.
-            String assignedElevator = "A";
-
-            // Επιστρέφουμε το ID του ασανσέρ στο UI.
-            ctx.status(200)
-                    .result(assignedElevator);
         });
+
+        // 2. Αίτημα μετακίνησης επιβάτη από FloorUI
+        app.post("/api/central/request", ctx -> {
+            DestinationCallDTO request = ctx.bodyAsClass(DestinationCallDTO.class);
+            System.out.println("Νέα κλήση: Από όροφο " + request.getFromFloor()
+                    + " προς " + request.getToFloor());
+
+            try {
+                // Συγχρονισμός κατάστασης από τους ενεργούς ανελκυστήρες πριν την επιλογή
+                for (ElevatorInfo info : centralService.getAllElevators()) {
+                    elevatorClient.fetchElevatorState(info)
+                            .ifPresent(state -> centralService.updateElevatorState(info.getElevatorId(), state));
+                }
+
+                ElevatorInfo assigned = centralService.assignCall(request);
+                String assignedId = assigned.getElevatorId();
+
+                // Αποστολή στάσης παραλαβής (αν δεν είναι ήδη εκεί) και προορισμού
+                if (assigned.getCurrentFloor() != request.getFromFloor()) {
+                    elevatorClient.sendStopCommand(assigned, request.getFromFloor());
+                }
+                elevatorClient.sendStopCommand(assigned, request.getToFloor());
+
+                ctx.status(200).result(assignedId);
+            } catch (IllegalArgumentException e) {
+                ctx.status(400).result(e.getMessage());
+            }
+        });
+
+        // 3. Ενημέρωση κατάστασης από ανελκυστήρα
+        app.post("/api/central/elevators/{id}/status", ctx -> {
+            String id = ctx.pathParam("id");
+            ElevatorStateDTO state = ctx.bodyAsClass(ElevatorStateDTO.class);
+            centralService.updateElevatorState(id, state);
+            ctx.status(200).result("OK");
+        });
+
+        // 4. Προβολή κατάστασης όλων των ανελκυστήρων
+        app.get("/api/central/elevators", ctx -> ctx.json(centralService.getAllElevators()));
+
+        return 0;
     }
 }

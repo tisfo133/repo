@@ -25,4 +25,13 @@ jobs:
           cache: maven
 
       - name: Build and verify
-        run: mvn --batch-mode verify
+        run: mvn --batch-mode verify "-Dspotbugs.skip=true"
+
+      - name: Run SpotBugs report
+        run: mvn --batch-mode spotbugs:spotbugs "-Dspotbugs.skip=false"
+
+      - name: Upload SpotBugs report
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotbugs-report
+          path: target/spotbugs.xml

@@ -106,6 +106,10 @@ public class ElevatorApiController {
 
     public static void main(String[] args) {
 
+        if (args.length > 0 && !args[0].isBlank()) {
+            elevatorId = args[0].trim();
+        }
+
         Javalin app = createApp();
 
         app.start(7002);

@@ -21,7 +21,7 @@ public class ElevatorApiController {
 
     public static Javalin createApp() {
         return createApp(
-                new HttpHardwareBridgeClient(elevatorId.charAt(0)),
+                new HardwareBridgeRestClient(),
                 new HttpEvaluationMetricsClient(elevatorId.charAt(0)));
     }
 
@@ -62,11 +62,11 @@ public class ElevatorApiController {
 
             if (targetFloor > currentFloor) {
                 direction = Direction.UP;
-                hardwareClient.move(elevator.Direction.UP);
+                hardwareClient.move(Direction.UP);
 
             } else if (targetFloor < currentFloor) {
                 direction = Direction.DOWN;
-                hardwareClient.move(elevator.Direction.DOWN);
+                hardwareClient.move(Direction.DOWN);
 
             } else {
                 direction = Direction.IDLE;

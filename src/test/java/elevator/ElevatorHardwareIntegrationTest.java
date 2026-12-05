@@ -1,6 +1,8 @@
 package elevator;
 
 import common.Direction;
+import common.ElevatorConfigDto;
+import common.ElevatorEventDto;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,12 +83,9 @@ class ElevatorHardwareIntegrationTest {
         private Direction lastDirection;
 
         @Override
-        public void move(elevator.Direction direction) {
+        public void move(Direction direction) {
             moveCalls++;
-
-            lastDirection = direction == elevator.Direction.UP
-                    ? Direction.UP
-                    : Direction.DOWN;
+            lastDirection = direction;
         }
 
         @Override
@@ -104,7 +103,17 @@ class ElevatorHardwareIntegrationTest {
         @Override
         public void updateDisplay(
                 int currentFloor,
-                elevator.Direction direction) {
+                Direction direction) {
+        }
+
+        @Override
+        public boolean sendElevatorEvent(ElevatorEventDto event) {
+            return true;
+        }
+
+        @Override
+        public boolean sendConfiguration(ElevatorConfigDto config) {
+            return true;
         }
     }
 }

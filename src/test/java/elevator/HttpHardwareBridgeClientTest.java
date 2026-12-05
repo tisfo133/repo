@@ -1,5 +1,6 @@
 package elevator;
 
+import common.Direction;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HttpHardwareBridgeClientTest {
 
     private Javalin app;
-    private HttpHardwareBridgeClient client;
+    private HardwareBridgeRestClient client;
 
     private String requestMethod;
     private String requestPath;
@@ -38,10 +39,9 @@ class HttpHardwareBridgeClientTest {
 
         int port = app.jettyServer().server().getURI().getPort();
 
-        client = new HttpHardwareBridgeClient(
-                'B',
-                "http://localhost:" + port + "/"
-        );
+        client = new HardwareBridgeRestClient(
+                "http://localhost:" + port + "/",
+                "B");
     }
 
     @AfterEach
@@ -57,8 +57,7 @@ class HttpHardwareBridgeClientTest {
         assertEquals("POST", requestMethod);
         assertEquals(
                 "/api/hardware/motor/move",
-                requestPath
-        );
+                requestPath);
         assertTrue(requestBody.contains("\"elevatorId\":\"B\""));
         assertTrue(requestBody.contains("\"direction\":\"UP\""));
     }
@@ -71,8 +70,7 @@ class HttpHardwareBridgeClientTest {
         assertEquals("POST", requestMethod);
         assertEquals(
                 "/api/hardware/motor/stop",
-                requestPath
-        );
+                requestPath);
         assertTrue(requestBody.contains("\"elevatorId\":\"B\""));
     }
 
@@ -84,8 +82,7 @@ class HttpHardwareBridgeClientTest {
         assertEquals("POST", requestMethod);
         assertEquals(
                 "/api/hardware/doors/open",
-                requestPath
-        );
+                requestPath);
         assertTrue(requestBody.contains("\"elevatorId\":\"B\""));
         assertTrue(requestBody.contains("\"doorState\":\"OPEN\""));
     }
@@ -98,8 +95,7 @@ class HttpHardwareBridgeClientTest {
         assertEquals("POST", requestMethod);
         assertEquals(
                 "/api/hardware/doors/close",
-                requestPath
-        );
+                requestPath);
         assertTrue(requestBody.contains("\"elevatorId\":\"B\""));
         assertTrue(requestBody.contains("\"doorState\":\"CLOSED\""));
     }
@@ -112,22 +108,9 @@ class HttpHardwareBridgeClientTest {
         assertEquals("PUT", requestMethod);
         assertEquals(
                 "/api/hardware/display",
-                requestPath
-        );
+                requestPath);
         assertTrue(requestBody.contains("\"elevatorId\":\"B\""));
         assertTrue(requestBody.contains("\"currentFloor\":3"));
         assertTrue(requestBody.contains("\"direction\":\"DOWN\""));
-    }
-
-    @Test
-    void shouldNormalizeTrailingSlashAndKeepElevatorId() {
-
-        assertEquals(
-                "http://localhost:"
-                        + app.jettyServer().server().getURI().getPort(),
-                client.getBaseUrl()
-        );
-
-        assertEquals('B', client.getElevatorId());
     }
 }

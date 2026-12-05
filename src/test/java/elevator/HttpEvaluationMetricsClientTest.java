@@ -1,5 +1,6 @@
 package elevator;
 
+import common.ElevatorEventDto;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,0 +1,37 @@
+﻿name: Maven CI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build and verify
+        run: mvn --batch-mode verify "-Dspotbugs.skip=true"
+
+      - name: Run SpotBugs report
+        run: mvn --batch-mode spotbugs:spotbugs "-Dspotbugs.skip=false"
+
+      - name: Upload SpotBugs report
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotbugs-report
+          path: target/spotbugs.xml

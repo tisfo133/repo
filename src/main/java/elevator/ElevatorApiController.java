@@ -20,6 +20,14 @@ public class ElevatorApiController {
     private static final List<Integer> nextStops = new ArrayList<>();
 
     public static Javalin createApp() {
+        return createApp(
+                new HttpHardwareBridgeClient(elevatorId.charAt(0)),
+                new HttpEvaluationMetricsClient(elevatorId.charAt(0)));
+    }
+
+    public static Javalin createApp(
+            HardwareBridgeClient hardwareClient,
+            EvaluationMetricsClient evaluationClient) {
 
         Javalin app = Javalin.create();
 
@@ -54,10 +62,15 @@ public class ElevatorApiController {
 
             if (targetFloor > currentFloor) {
                 direction = Direction.UP;
+                hardwareClient.move(elevator.Direction.UP);
+
             } else if (targetFloor < currentFloor) {
                 direction = Direction.DOWN;
+                hardwareClient.move(elevator.Direction.DOWN);
+
             } else {
                 direction = Direction.IDLE;
+                hardwareClient.stop();
             }
 
             if (!nextStops.contains(targetFloor)

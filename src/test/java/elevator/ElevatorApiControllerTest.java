@@ -150,6 +150,30 @@ class ElevatorApiControllerTest {
     }
 
     @Test
+    void secondStopShouldRemainQueuedUntilFirstStopIsCompleted()
+            throws Exception {
+
+        ElevatorApiController.configure(
+                new common.ElevatorConfigDto(-200, 200, 20, 20));
+
+        sendStopCommand(2);
+        sendStopCommand(4);
+
+        ElevatorStateDTO state = getStatus();
+
+        assertEquals(2, state.getNextStops().size());
+        assertEquals(Direction.UP, state.getDirection());
+
+        Thread.sleep(300);
+
+        state = getStatus();
+
+        assertEquals(4, state.getCurrentFloor());
+        assertTrue(state.getNextStops().isEmpty());
+        assertEquals(Direction.IDLE, state.getDirection());
+    }
+
+    @Test
     void statusShouldReturn200ForCorrectElevator() throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl + "/api/elevator/A/status"))
